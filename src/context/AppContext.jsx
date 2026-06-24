@@ -71,6 +71,10 @@ function reducer(state, action) {
       localStorage.setItem(KEYS.API_KEY, action.key);
       return { ...state, apiKey: action.key, screen: 'scan' };
 
+    case 'CLEAR_API_KEY':
+      localStorage.removeItem(KEYS.API_KEY);
+      return { ...state, apiKey: '', screen: 'setup', scanError: action.reason || null, isScanning: false };
+
     case 'SCAN_START':
       return { ...state, isScanning: true, scanError: null };
 
@@ -169,6 +173,10 @@ export function AppProvider({ children }) {
     dispatch({ type: 'SCAN_ERROR', error });
   }, []);
 
+  const clearApiKey = useCallback((reason) => {
+    dispatch({ type: 'CLEAR_API_KEY', reason });
+  }, []);
+
   const rescan = useCallback(() => {
     dispatch({ type: 'RESCAN' });
   }, []);
@@ -196,6 +204,7 @@ export function AppProvider({ children }) {
       startScan,
       scanSuccess,
       scanError,
+      clearApiKey,
       rescan,
       confirmTrade,
       skipTrade,

@@ -2,9 +2,11 @@ import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 
 export default function SetupScreen() {
-  const { saveApiKey } = useApp();
+  const { saveApiKey, scanError } = useApp();
   const [key, setKey] = useState('');
   const [error, setError] = useState('');
+  // Show redirect reason if bounced from failed auth
+  const authBanner = scanError || null;
 
   const handleSave = () => {
     const trimmed = key.trim();
@@ -75,6 +77,26 @@ export default function SetupScreen() {
         }}>
           API Configuration
         </div>
+
+        {/* Auth failure banner */}
+        {authBanner && (
+          <div style={{
+            background: 'rgba(255,23,68,0.08)',
+            border: '1px solid var(--sell)',
+            borderRadius: 3,
+            padding: '10px 12px',
+            marginBottom: 16,
+            display: 'flex',
+            alignItems: 'flex-start',
+            gap: 8,
+            fontSize: 11,
+            color: 'var(--sell)',
+            lineHeight: 1.5,
+          }}>
+            <span style={{ flexShrink: 0 }}>⚠</span>
+            <span>API key was rejected by Gemini. Enter a new valid key below.</span>
+          </div>
+        )}
 
         <div style={{ marginBottom: 20 }}>
           <label style={{

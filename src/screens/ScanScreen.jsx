@@ -14,7 +14,7 @@ const SCAN_STEPS = [
 ];
 
 export default function ScanScreen() {
-  const { apiKey, todayCards, isScanning, scanError, startScan, scanSuccess, scanError: dispatchError, rescan, setScreen } = useApp();
+  const { apiKey, todayCards, isScanning, scanError, startScan, scanSuccess, scanError: dispatchError, clearApiKey, rescan, setScreen } = useApp();
   const [logLines, setLogLines] = useState([]);
   const [hasStarted, setHasStarted] = useState(false);
   const logRef = useRef(null);
@@ -69,12 +69,25 @@ export default function ScanScreen() {
       // Screen auto-changes via context
     } catch (err) {
       timersRef.current.forEach(clearTimeout);
-      setLogLines(prev => [
-        ...prev,
-        { text: `> ✗ Error: ${err.message}`, color: 'var(--sell)' },
-        { text: '> Check API key and try again.', color: 'var(--text-muted)' },
-      ]);
-      dispatchError(err.message);
+
+      if (err.isAuthError) {
+        // Bad / expired API key — clear it and redirect to setup
+        setLogLines(prev => [
+          ...prev,
+          { text: `> ✗ AUTH ERROR: ${err.message}`, color: 'var(--sell)' },
+          { text: '> Invalid or expired API key. Redirecting to setup...', color: 'var(--warn)' },
+        ]);
+        setTimeout(() => {
+          clearApiKey('Invalid API key. Please enter a new one.');
+        }, 1800);
+      } else {
+        setLogLines(prev => [
+          ...prev,
+          { text: `> ✗ Error: ${err.message}`, color: 'var(--sell)' },
+          { text: '> Check your connection and try again.', color: 'var(--text-muted)' },
+        ]);
+        dispatchError(err.message);
+      }
     }
   };
 
