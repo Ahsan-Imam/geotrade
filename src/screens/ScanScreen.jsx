@@ -17,6 +17,7 @@ export default function ScanScreen() {
   const { apiKey, todayCards, isScanning, scanError, startScan, scanSuccess, scanError: dispatchError, clearApiKey, rescan, setScreen } = useApp();
   const [logLines, setLogLines] = useState([]);
   const [hasStarted, setHasStarted] = useState(false);
+  const [countdown, setCountdown] = useState(null);
   const logRef = useRef(null);
   const timersRef = useRef([]);
 
@@ -40,6 +41,18 @@ export default function ScanScreen() {
       setTimeout(() => setScreen('cards'), 1200);
     }
   }, []);
+
+  // Countdown timer for quota retries
+  useEffect(() => {
+    if (countdown === null) return;
+    if (countdown <= 0) {
+      setCountdown(null);
+      handleRescan();
+      return;
+    }
+    const t = setTimeout(() => setCountdown(c => c - 1), 1000);
+    return () => clearTimeout(t);
+  }, [countdown]);
 
   const runScan = async () => {
     if (hasStarted) return;
@@ -80,6 +93,19 @@ export default function ScanScreen() {
         setTimeout(() => {
           clearApiKey('Invalid API key. Please enter a new one.');
         }, 1800);
+      } else if (err.isQuotaError) {
+        let waitTime = 25; // default 25s
+        const match = err.message.match(/retry in ([\d\.]+)s/i);
+        if (match) waitTime = Math.ceil(parseFloat(match[1]));
+
+        setLogLines(prev => [
+          ...prev,
+          { text: `> ✗ QUOTA EXCEEDED: Free tier rate limit hit.`, color: 'var(--warn)' },
+          { text: `> Will auto-retry in ${waitTime}s...`, color: 'var(--text-dim)' },
+        ]);
+        
+        setCountdown(waitTime);
+        dispatchError('Quota exceeded. Waiting to retry...');
       } else {
         setLogLines(prev => [
           ...prev,
@@ -93,6 +119,7 @@ export default function ScanScreen() {
 
   const handleRescan = () => {
     timersRef.current.forEach(clearTimeout);
+    setCountdown(null);
     setHasStarted(false);
     setLogLines([]);
     rescan();
@@ -228,8 +255,10 @@ export default function ScanScreen() {
             id="retry-scan-btn"
             className="btn btn-danger btn-full"
             onClick={handleRescan}
+            disabled={countdown !== null}
+            style={countdown !== null ? { opacity: 0.7, cursor: 'not-allowed' } : {}}
           >
-            ↺ RETRY SCAN
+            {countdown !== null ? `↺ RETRYING IN ${countdown}S` : '↺ RETRY SCAN'}
           </button>
         )}
         {!isScanning && !scanError && todayCards.length === 0 && !hasStarted && (

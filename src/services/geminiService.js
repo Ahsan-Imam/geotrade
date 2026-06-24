@@ -83,13 +83,15 @@ export async function fetchTradeSignals(apiKey) {
   if (!response.ok) {
     const err = await response.json().catch(() => ({}));
     const message = err?.error?.message || `HTTP ${response.status}`;
-    const isAuthError = [400, 401, 403].includes(response.status)
+    const isQuotaError = response.status === 429 || message.includes('Quota exceeded');
+    const isAuthError = !isQuotaError && ([400, 401, 403].includes(response.status)
       || message.includes('API_KEY_INVALID')
       || message.includes('API key not valid')
       || message.includes('PERMISSION_DENIED')
-      || message.includes('invalid API key');
+      || message.includes('invalid API key'));
     const error = new Error(message);
     error.isAuthError = isAuthError;
+    error.isQuotaError = isQuotaError;
     throw error;
   }
 
