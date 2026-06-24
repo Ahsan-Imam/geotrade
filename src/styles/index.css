@@ -1,0 +1,347 @@
+/* ============================================================
+   GeoTrade — Global Design System
+   Dark terminal aesthetic. No gradients. Dense data UI.
+   ============================================================ */
+
+/* --- Tokens --- */
+:root {
+  --bg: #0A0A0A;
+  --surface: #111111;
+  --surface-2: #1A1A1A;
+  --surface-3: #242424;
+  --border: #222222;
+  --border-bright: #333333;
+  --text: #E0E0E0;
+  --text-muted: #555555;
+  --text-dim: #888888;
+  --buy: #00C853;
+  --sell: #FF1744;
+  --accent: #00B4D8;
+  --accent-dim: rgba(0, 180, 216, 0.15);
+  --confirm: #00C853;
+  --confirm-dim: rgba(0, 200, 83, 0.12);
+  --skip: #2A2A2A;
+  --warn: #FF9100;
+  --font: 'JetBrains Mono', 'Courier New', monospace;
+  --radius: 4px;
+  --card-radius: 6px;
+  --transition: 180ms ease;
+}
+
+/* --- Reset --- */
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  min-height: 100dvh;
+  overflow-x: hidden;
+}
+
+#root {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* --- Typography --- */
+h1, h2, h3, h4 {
+  font-family: var(--font);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+/* --- Scrollbar --- */
+::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--border-bright); border-radius: 2px; }
+
+/* --- Utility classes --- */
+.buy-color  { color: var(--buy); }
+.sell-color { color: var(--sell); }
+.accent-color { color: var(--accent); }
+.muted { color: var(--text-muted); }
+.dim { color: var(--text-dim); }
+.mono { font-family: var(--font); }
+
+/* --- Layout --- */
+.screen {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  max-width: 480px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 0 0 80px 0; /* bottom nav clearance */
+}
+
+/* --- Buttons --- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-family: var(--font);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 10px 20px;
+  cursor: pointer;
+  transition: var(--transition);
+  background: transparent;
+  color: var(--text);
+  outline: none;
+}
+
+.btn:active { transform: scale(0.97); }
+
+.btn-confirm {
+  border-color: var(--confirm);
+  color: var(--confirm);
+  background: var(--confirm-dim);
+}
+.btn-confirm:hover {
+  background: rgba(0, 200, 83, 0.22);
+}
+
+.btn-skip {
+  border-color: var(--border-bright);
+  color: var(--text-dim);
+  background: var(--skip);
+}
+.btn-skip:hover {
+  border-color: #555;
+  color: var(--text);
+}
+
+.btn-primary {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-dim);
+}
+.btn-primary:hover {
+  background: rgba(0, 180, 216, 0.25);
+}
+
+.btn-danger {
+  border-color: var(--sell);
+  color: var(--sell);
+  background: rgba(255, 23, 68, 0.1);
+}
+
+.btn-full { width: 100%; }
+
+/* --- Card base --- */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius);
+  padding: 16px;
+}
+
+/* --- Input --- */
+.input {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 13px;
+  padding: 10px 12px;
+  width: 100%;
+  outline: none;
+  transition: border-color var(--transition);
+}
+.input:focus {
+  border-color: var(--accent);
+}
+.input::placeholder { color: var(--text-muted); }
+
+/* --- Tag / badge --- */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  border-radius: var(--radius);
+  border: 1px solid;
+}
+.badge-buy {
+  color: var(--buy);
+  border-color: var(--buy);
+  background: rgba(0, 200, 83, 0.1);
+}
+.badge-sell {
+  color: var(--sell);
+  border-color: var(--sell);
+  background: rgba(255, 23, 68, 0.1);
+}
+.badge-open {
+  color: var(--warn);
+  border-color: var(--warn);
+  background: rgba(255, 145, 0, 0.1);
+}
+.badge-won {
+  color: var(--buy);
+  border-color: var(--buy);
+  background: rgba(0, 200, 83, 0.1);
+}
+.badge-lost {
+  color: var(--sell);
+  border-color: var(--sell);
+  background: rgba(255, 23, 68, 0.1);
+}
+
+/* --- Divider --- */
+.divider {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 12px 0;
+}
+
+/* --- Blinking cursor --- */
+@keyframes blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
+}
+.cursor {
+  display: inline-block;
+  width: 8px;
+  height: 14px;
+  background: var(--accent);
+  animation: blink 1s step-end infinite;
+  vertical-align: middle;
+  margin-left: 2px;
+}
+
+/* --- Scan log line --- */
+@keyframes fadeSlideIn {
+  from { opacity: 0; transform: translateX(-8px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+.log-line {
+  animation: fadeSlideIn 0.3s ease forwards;
+}
+
+/* --- Swipe card animations --- */
+@keyframes swipeRight {
+  to { transform: translateX(120%) rotate(8deg); opacity: 0; }
+}
+@keyframes swipeLeft {
+  to { transform: translateX(-120%) rotate(-8deg); opacity: 0; }
+}
+.swipe-right { animation: swipeRight 0.35s ease forwards; }
+.swipe-left  { animation: swipeLeft 0.35s ease forwards; }
+
+@keyframes cardEntrance {
+  from { transform: translateY(24px) scale(0.97); opacity: 0; }
+  to   { transform: translateY(0) scale(1); opacity: 1; }
+}
+.card-enter { animation: cardEntrance 0.3s ease forwards; }
+
+/* --- Pulse dot --- */
+@keyframes pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50%       { opacity: 0.4; transform: scale(0.8); }
+}
+.pulse-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: pulse 1.2s ease infinite;
+}
+
+/* --- Spinner --- */
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+.spinner {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--border-bright);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+
+/* --- Section header --- */
+.section-header {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  padding: 12px 16px 6px;
+  border-bottom: 1px solid var(--border);
+}
+
+/* --- Stat box --- */
+.stat-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1px;
+  background: var(--border);
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius);
+  overflow: hidden;
+}
+.stat-cell {
+  background: var(--surface);
+  padding: 14px 16px;
+}
+.stat-label {
+  font-size: 10px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  margin-bottom: 4px;
+}
+.stat-value {
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* --- Empty state --- */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 60px 24px;
+  text-align: center;
+  color: var(--text-muted);
+}
+.empty-state-icon {
+  font-size: 36px;
+  opacity: 0.3;
+}
+
+/* --- Responsive max-width container --- */
+.page-pad {
+  padding: 16px;
+}
