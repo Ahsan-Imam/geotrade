@@ -97,10 +97,19 @@ export function parseCallsText(text) {
   throw new Error('Model did not return a JSON array');
 }
 
+// "300-303" -> [300, 303]; "305" -> [305, 305]; anything else -> null
+export function entryBounds(entryZone) {
+  if (entryZone == null || String(entryZone).trim() === '') return null;
+  const [low, high = low] = String(entryZone).split('-').map(s => Number(s.trim()));
+  return Number.isFinite(low) && Number.isFinite(high) && low <= high ? [low, high] : null;
+}
+
 export function levelsOk(call, price) {
-  const [low, high = low] = String(call.entryZone ?? '').split('-').map(s => Number(s.trim()));
+  const bounds = entryBounds(call.entryZone);
+  if (!bounds) return false;
+  const [low, high] = bounds;
   const target = Number(call.target), stop = Number(call.stopLoss);
-  if (![low, high, target, stop, price].every(Number.isFinite) || low > high) return false;
+  if (![target, stop, price].every(Number.isFinite)) return false;
   if ([low, high].some(e => Math.abs(e - price) / price > MAX_ENTRY_DISTANCE)) return false;
   return call.action === 'BUY' ? stop < low && high < target : target < low && high < stop;
 }
