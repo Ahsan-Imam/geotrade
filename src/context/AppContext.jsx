@@ -46,7 +46,7 @@ function loadInitialState() {
   }
 
   return {
-    screen,              // scan | cards | log | history
+    screen,              // scan | cards | log | history | weekly
     today,
     todayCards,          // all trade calls for today
     confirmedTrades,     // trades marked confirmed today

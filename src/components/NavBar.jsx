@@ -6,6 +6,7 @@ const NAV_ITEMS = [
   { key: 'cards',   label: 'SIGNALS', icon: '◈' },
   { key: 'log',     label: 'TODAY',   icon: '◉' },
   { key: 'history', label: 'HISTORY', icon: '▦' },
+  { key: 'weekly',  label: 'WEEKLY',  icon: '▤' },
 ];
 
 export default function NavBar() {
