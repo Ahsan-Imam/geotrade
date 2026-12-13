@@ -169,3 +169,25 @@ test('getResults without a store is 503 with setup copy', async () => {
   assert.equal(status, 503);
   assert.equal(body.error, 'Storage is not set up. Add Upstash Redis to the Vercel project.');
 });
+
+test('Yahoo float32 prices at the exact 10% edge still count as right', () => {
+  const ts = [Date.UTC(2026, 11, 14, 3, 45) / 1000];
+  const json = { chart: { result: [{ timestamp: ts, indicators: { quote: [{ high: [Math.fround(310.40)], low: [Math.fround(300)] }] } }] } };
+  const bars = dailyBars(json);
+  assert.equal(bars['2026-12-14'].high, 310.4);
+  assert.equal(judgeCall(buy, bars['2026-12-14']).verdict, 'right');
+  const json2 = { chart: { result: [{ timestamp: ts, indicators: { quote: [{ high: [Math.fround(311.60)], low: [300] }] } }] } };
+  assert.equal(judgeCall(buy, dailyBars(json2)['2026-12-14']).verdict, 'right');
+});
+
+test('calls scanned after the close are not judged against that finished day', async () => {
+  const late = { ...buy, id: 'late', generatedAt: '2026-12-14T12:30:00.000Z' };  // 18:00 IST
+  const early = { ...buy, id: 'early', generatedAt: '2026-12-14T04:30:00.000Z' }; // 10:00 IST
+  const store = memStore({ 'scan:2026-12-14': [late, early] });
+  const { fetchImpl } = fakeYahoo([bar('2026-12-14', 311, 300)]);
+  await runJudge({ store, fetchImpl, now: new Date(Date.UTC(2026, 11, 15, 11, 0)) });
+  const items = store.m.get('result:2026-12-14').items;
+  assert.equal(items.find(i => i.id === 'late').verdict, 'not judged');
+  assert.equal(items.find(i => i.id === 'late').reason, 'scanned after close');
+  assert.equal(items.find(i => i.id === 'early').verdict, 'right');
+});
