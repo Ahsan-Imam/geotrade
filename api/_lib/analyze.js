@@ -65,16 +65,17 @@ export async function callGemini(prompt, apiKey, fetchImpl, { timeoutMs = 45000 
     const error = new Error(message);
     error.status = res.status;
     error.isQuotaError = res.status === 429 || message.includes('Quota exceeded');
-    error.isAuthError = !error.isQuotaError && ([400, 401, 403].includes(res.status) || AUTH_MARKERS.some(m => message.includes(m)));
+    // 400 alone is not a key problem (e.g. unsupported location); Google's bad-key 400 carries API_KEY_INVALID
+    error.isAuthError = !error.isQuotaError && ([401, 403].includes(res.status) || AUTH_MARKERS.some(m => message.includes(m)));
     throw error;
   }
   return (data?.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('');
 }
 
-// First complete top-level JSON array, ignoring brackets inside strings and any prose/fences around it.
+// First complete JSON array that parses, ignoring brackets inside strings and any prose/fences around it.
+// Tries each '[' in turn: the model may echo headline ids like [h3] before the real array.
 export function parseCallsText(text) {
-  const start = text.indexOf('[');
-  if (start !== -1) {
+  for (let start = text.indexOf('['); start !== -1; start = text.indexOf('[', start + 1)) {
     let depth = 0, inString = false, escaped = false;
     for (let i = start; i < text.length; i++) {
       const ch = text[i];
@@ -84,7 +85,13 @@ export function parseCallsText(text) {
         else if (ch === '"') inString = false;
       } else if (ch === '"') inString = true;
       else if (ch === '[') depth++;
-      else if (ch === ']' && --depth === 0) return JSON.parse(text.slice(start, i + 1));
+      else if (ch === ']' && --depth === 0) {
+        try {
+          const parsed = JSON.parse(text.slice(start, i + 1));
+          if (Array.isArray(parsed)) return parsed;
+        } catch { /* not JSON: try the next '[' */ }
+        break;
+      }
     }
   }
   throw new Error('Model did not return a JSON array');

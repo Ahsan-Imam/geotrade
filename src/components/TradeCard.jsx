@@ -146,7 +146,7 @@ export default function TradeCard({ trade, onConfirm, onSkip }) {
         </div>
         {trade.entryZone == null && (
           <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: -8, marginBottom: 14, textAlign: 'center' }}>
-            no live price — set your own levels
+            {trade.price != null ? 'levels failed check — set your own' : 'no live price — set your own levels'}
           </div>
         )}
 

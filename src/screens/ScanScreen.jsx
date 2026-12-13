@@ -10,7 +10,7 @@ const SCAN_STEPS = [
 ];
 
 export default function ScanScreen() {
-  const { todayCards, isScanning, scanError, startScan, scanSuccess, setScanError: dispatchError, rescan, setScreen } = useApp();
+  const { todayCards, scannedToday, isScanning, scanError, startScan, scanSuccess, setScanError: dispatchError, rescan, setScreen } = useApp();
   const [logLines, setLogLines] = useState([]);
   const [hasStarted, setHasStarted] = useState(false);
   // Guard lives in a ref: state is stale inside the retry timer and StrictMode's double effect run
@@ -26,10 +26,15 @@ export default function ScanScreen() {
     }
   }, [logLines]);
 
-  // Auto-start scan on mount if no cached scan
+  // Auto-start scan on mount only if today hasn't been scanned yet
   useEffect(() => {
-    if (!isScanning && todayCards.length === 0) {
+    if (!isScanning && !scannedToday) {
       runScan();
+    } else if (scannedToday && todayCards.length === 0) {
+      setLogLines([
+        { text: "> Today's scan found no trade calls.", color: 'var(--text-dim)' },
+        { text: '> Use FORCE RESCAN to try again.', color: 'var(--text-muted)' },
+      ]);
     } else if (todayCards.length > 0) {
       setLogLines([
         { text: '> Cached scan found for today.', color: 'var(--buy)' },
@@ -271,7 +276,7 @@ export default function ScanScreen() {
             ■ STOP
           </button>
         )}
-        {!isScanning && !scanError && todayCards.length === 0 && !hasStarted && (
+        {!isScanning && !scanError && !scannedToday && todayCards.length === 0 && !hasStarted && (
           <button
             id="start-scan-btn"
             className="btn btn-primary btn-full"
@@ -280,7 +285,7 @@ export default function ScanScreen() {
             ▶ START SCAN
           </button>
         )}
-        {!isScanning && todayCards.length > 0 && (
+        {!isScanning && (todayCards.length > 0 || scannedToday) && (
           <button
             id="rescan-btn"
             className="btn btn-full"

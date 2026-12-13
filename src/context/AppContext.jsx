@@ -53,6 +53,7 @@ function loadInitialState() {
     history,             // all history
     scanError: null,
     isScanning: false,
+    scannedToday: scanRaw !== null, // a saved scan, even with 0 calls, counts as today's one scan
   };
 }
 
@@ -70,7 +71,7 @@ function reducer(state, action) {
     case 'SCAN_SUCCESS': {
       const cards = action.calls;
       localStorage.setItem(KEYS.SCAN(state.today), JSON.stringify(cards));
-      return { ...state, isScanning: false, todayCards: cards, screen: 'cards' };
+      return { ...state, isScanning: false, todayCards: cards, scannedToday: true, screen: 'cards' };
     }
 
     case 'SCAN_ERROR':
@@ -78,7 +79,7 @@ function reducer(state, action) {
 
     case 'RESCAN':
       localStorage.removeItem(KEYS.SCAN(state.today));
-      return { ...state, todayCards: [], screen: 'scan', scanError: null };
+      return { ...state, todayCards: [], scannedToday: false, screen: 'scan', scanError: null };
 
     case 'CONFIRM_TRADE': {
       const updatedCards = state.todayCards.map(c =>

@@ -122,3 +122,13 @@ test('finalizeCalls drops off-watchlist and action-less calls and clamps confide
   assert.equal(out[1].confidence, 50);
   assert.equal(out[1].action, 'SELL');
 });
+
+test('parseCallsText skips bracketed headline ids in prose before the JSON', () => {
+  assert.deepEqual(parseCallsText('Based on [h1], here:\n[{"a":1}]'), [{ a: 1 }]);
+  assert.deepEqual(parseCallsText('Calls (see headline [h1] and [h2):[{"a":2}]'), [{ a: 2 }]);
+});
+
+test('callGemini does not treat a non-key 400 as an auth error', async () => {
+  const res = { ok: false, status: 400, json: async () => ({ error: { code: 400, status: 'FAILED_PRECONDITION', message: 'User location is not supported for the API use.' } }) };
+  await assert.rejects(callGemini('p', 'k', async () => res), (err) => err.isAuthError === false && err.message.includes('location'));
+});
