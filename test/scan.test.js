@@ -98,3 +98,33 @@ test('runScan does not hang on a stuck upstream', async () => {
   assert.equal(status, 200);
   assert.equal(body.pricesFetched, 0);
 });
+
+test('a successful scan saves calls under scan:<date>', async () => {
+  const { fetchImpl } = fakeFetch();
+  const saved = [];
+  const store = { set: async (key, value) => { saved.push([key, value]); } };
+  const { status, body } = await runScan({ geminiKey: 'k', fetchImpl, store, dateKey: '2026-12-14' });
+  assert.equal(status, 200);
+  assert.equal(saved.length, 1);
+  assert.equal(saved[0][0], 'scan:2026-12-14');
+  assert.deepEqual(saved[0][1], body.calls);
+});
+
+test('a store failure does not fail the scan', async () => {
+  const { fetchImpl } = fakeFetch();
+  const store = { set: async () => { throw new Error('Redis 500'); } };
+  const errors = [];
+  const orig = console.error;
+  console.error = (...a) => errors.push(a);
+  try {
+    const { status } = await runScan({ geminiKey: 'k', fetchImpl, store, dateKey: '2026-12-14' });
+    assert.equal(status, 200);
+  } finally { console.error = orig; }
+  assert.equal(errors.length, 1);
+});
+
+test('no store still scans', async () => {
+  const { fetchImpl } = fakeFetch();
+  const { status } = await runScan({ geminiKey: 'k', fetchImpl, store: null });
+  assert.equal(status, 200);
+});

@@ -2,6 +2,7 @@ import { WATCHLIST } from './config.js';
 import { fetchHeadlines } from './news.js';
 import { fetchPrices } from './prices.js';
 import { buildPrompt, callGemini, parseCallsText, finalizeCalls } from './analyze.js';
+import { istDateKey } from './judge.js';
 
 export const MISSING_KEY = 'Gemini key on the server is missing or invalid. Set GEMINI_API_KEY in Vercel.';
 
@@ -12,7 +13,9 @@ const istToday = () => new Date().toLocaleDateString('en-IN', {
 const fail = (status, error, { isQuotaError = false, isAuthError = false } = {}) =>
   ({ status, body: { error, isQuotaError, isAuthError } });
 
-export async function runScan({ geminiKey, fetchImpl = fetch, timeoutMs = 8000, today = istToday() }) {
+export async function runScan({
+  geminiKey, fetchImpl = fetch, timeoutMs = 8000, today = istToday(), store = null, dateKey = istDateKey(new Date()),
+}) {
   if (!geminiKey) return fail(500, MISSING_KEY, { isAuthError: true });
 
   let headlines, prices;
@@ -40,10 +43,17 @@ export async function runScan({ geminiKey, fetchImpl = fetch, timeoutMs = 8000, 
     return fail(502, err.message);
   }
 
+  const calls = finalizeCalls(rawCalls, headlines, prices);
+  try {
+    await store?.set(`scan:${dateKey}`, calls); // last scan of the day wins, like the browser copy
+  } catch (err) {
+    console.error('Saving scan for judging failed:', err.message); // judging is a bonus; never fail the scan for it
+  }
+
   return {
     status: 200,
     body: {
-      calls: finalizeCalls(rawCalls, headlines, prices),
+      calls,
       headlineCount: headlines.length,
       pricesFetched: Object.keys(prices).length,
       pricesTotal: WATCHLIST.length,
