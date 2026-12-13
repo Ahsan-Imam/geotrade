@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { judgeCall, dailyBars, istDateKey } from '../api/_lib/judge.js';
+import { judgeCall, dailyBars, istDateKey, runJudge } from '../api/_lib/judge.js';
+import { GET as judgeRoute } from '../api/judge.js';
 import { entryBounds } from '../api/_lib/analyze.js';
 
 const buy = { id: 'a', stock: 'BPCL', action: 'BUY', entryZone: '305', target: '311', stopLoss: '302' };
@@ -50,4 +51,104 @@ test('entryBounds parses ranges and single numbers', () => {
   assert.deepEqual(entryBounds('305'), [305, 305]);
   assert.equal(entryBounds(null), null);
   assert.equal(entryBounds('303-300'), null);
+});
+
+// In-memory store with the createStore interface.
+function memStore(entries = {}) {
+  const m = new Map(Object.entries(entries));
+  return {
+    m,
+    get: async (k) => m.get(k) ?? null,
+    set: async (k, v) => { m.set(k, v); },
+    mget: async (keys) => keys.map(k => m.get(k) ?? null),
+  };
+}
+
+const bar = (date, high, low) => ({ ts: Date.parse(`${date}T03:45:00Z`) / 1000, high, low });
+// Fake Yahoo: one month of bars for every symbol; counts hits.
+function fakeYahoo(bars, { fail = false } = {}) {
+  const hits = [];
+  const fetchImpl = async (url) => {
+    hits.push(url);
+    if (fail) return { ok: false, status: 500, json: async () => ({}) };
+    const json = { chart: { result: [{ timestamp: bars.map(b => b.ts), indicators: { quote: [{ high: bars.map(b => b.high), low: bars.map(b => b.low) }] } }] } };
+    return { ok: true, status: 200, json: async () => json };
+  };
+  return { fetchImpl, hits };
+}
+
+const afterClose = new Date(Date.UTC(2026, 11, 14, 11, 0)); // 16:30 IST
+
+test('judges a past scan and writes result:<date>', async () => {
+  const store = memStore({ 'scan:2026-12-14': [buy] });
+  const { fetchImpl, hits } = fakeYahoo([bar('2026-12-14', 311, 300)]);
+  const { status, body } = await runJudge({ store, fetchImpl, now: afterClose });
+  assert.equal(status, 200);
+  assert.deepEqual(body.judged, ['2026-12-14']);
+  const result = store.m.get('result:2026-12-14');
+  assert.equal(result.date, '2026-12-14');
+  assert.equal(result.items[0].verdict, 'right');
+  assert.match(hits[0], /chart\/BPCL\.NS\?range=1mo&interval=1d/);
+});
+
+test('skips today before 15:30 IST', async () => {
+  const store = memStore({ 'scan:2026-12-14': [buy] });
+  const { fetchImpl } = fakeYahoo([bar('2026-12-14', 311, 300)]);
+  await runJudge({ store, fetchImpl, now: new Date(Date.UTC(2026, 11, 14, 9, 59)) }); // 15:29 IST
+  assert.equal(store.m.has('result:2026-12-14'), false);
+});
+
+test('already judged dates are left alone', async () => {
+  const store = memStore({ 'scan:2026-12-14': [buy], 'result:2026-12-14': { date: '2026-12-14', items: [] } });
+  const { fetchImpl, hits } = fakeYahoo([bar('2026-12-14', 311, 300)]);
+  const { body } = await runJudge({ store, fetchImpl, now: afterClose });
+  assert.equal(hits.length, 0);
+  assert.deepEqual(body.judged, []);
+});
+
+test('a Yahoo failure leaves the date for the next run', async () => {
+  const store = memStore({ 'scan:2026-12-14': [buy] });
+  const { fetchImpl } = fakeYahoo([], { fail: true });
+  const { status } = await runJudge({ store, fetchImpl, now: afterClose });
+  assert.equal(status, 200);
+  assert.equal(store.m.has('result:2026-12-14'), false);
+});
+
+test('fetches each stock once across dates', async () => {
+  const store = memStore({ 'scan:2026-12-11': [buy], 'scan:2026-12-14': [buy] });
+  const { fetchImpl, hits } = fakeYahoo([bar('2026-12-11', 309, 300), bar('2026-12-14', 311, 300)]);
+  const { body } = await runJudge({ store, fetchImpl, now: afterClose });
+  assert.equal(hits.length, 1);
+  assert.deepEqual(body.judged.sort(), ['2026-12-11', '2026-12-14']);
+  assert.equal(store.m.get('result:2026-12-11').items[0].verdict, 'wrong');
+});
+
+test('runJudge without a store is 503 with setup copy', async () => {
+  const { status, body } = await runJudge({ store: null, now: afterClose });
+  assert.equal(status, 503);
+  assert.equal(body.error, 'Storage is not set up. Add Upstash Redis to the Vercel project.');
+});
+
+test('GET /api/judge rejects a wrong or missing secret', async () => {
+  const prev = process.env.CRON_SECRET;
+  process.env.CRON_SECRET = 's';
+  try {
+    const bad = await judgeRoute(new Request('http://x/api/judge', { headers: { authorization: 'Bearer nope' } }));
+    assert.equal(bad.status, 401);
+    const none = await judgeRoute(new Request('http://x/api/judge'));
+    assert.equal(none.status, 401);
+  } finally {
+    if (prev === undefined) delete process.env.CRON_SECRET; else process.env.CRON_SECRET = prev;
+  }
+});
+
+test('GET /api/judge refuses when CRON_SECRET is unset', async () => {
+  const prev = process.env.CRON_SECRET;
+  delete process.env.CRON_SECRET;
+  try {
+    const res = await judgeRoute(new Request('http://x/api/judge', { headers: { authorization: 'Bearer undefined' } }));
+    assert.equal(res.status, 401);
+  } finally {
+    if (prev !== undefined) process.env.CRON_SECRET = prev;
+  }
 });
