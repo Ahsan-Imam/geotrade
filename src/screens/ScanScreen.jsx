@@ -1,20 +1,16 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { useApp } from '../context/AppContext';
-import { fetchTradeSignals, MODEL } from '../services/geminiService';
+import { fetchTradeSignals } from '../services/geminiService';
+import { MODEL, WATCHLIST } from '../../api/_lib/config.js';
 
 const SCAN_STEPS = [
-  { delay: 0,    text: '> Initializing Gemini Flash (latest)...', color: 'var(--text-dim)' },
-  { delay: 800,  text: '> Connecting to Google Search grounding...', color: 'var(--text-dim)' },
-  { delay: 1800, text: '> Fetching Brent/WTI crude prices...', color: 'var(--accent)' },
-  { delay: 3000, text: '> Scanning Iran / Hormuz Strait news...', color: 'var(--accent)' },
-  { delay: 4200, text: '> Checking OPEC supply signals...', color: 'var(--accent)' },
-  { delay: 5400, text: '> Analyzing India fuel & commodity impact...', color: 'var(--accent)' },
-  { delay: 6600, text: '> Running geopolitical trade model...', color: 'var(--warn)' },
-  { delay: 7800, text: '> Generating trade calls for watchlist...', color: 'var(--warn)' },
+  { delay: 0,    text: "> Fetching today's news (Google News, India)...", color: 'var(--accent)' },
+  { delay: 600,  text: '> Fetching live NSE prices...', color: 'var(--accent)' },
+  { delay: 1500, text: '> Analyzing with Gemini Flash (latest)...', color: 'var(--warn)' },
 ];
 
 export default function ScanScreen() {
-  const { apiKey, todayCards, isScanning, scanError, startScan, scanSuccess, setScanError: dispatchError, clearApiKey, rescan, setScreen } = useApp();
+  const { todayCards, isScanning, scanError, startScan, scanSuccess, setScanError: dispatchError, rescan, setScreen } = useApp();
   const [logLines, setLogLines] = useState([]);
   const [hasStarted, setHasStarted] = useState(false);
   // Guard lives in a ref: state is stale inside the retry timer and StrictMode's double effect run
@@ -72,13 +68,13 @@ export default function ScanScreen() {
     });
 
     try {
-      const calls = await fetchTradeSignals(apiKey);
+      const { calls, headlineCount, pricesFetched, pricesTotal } = await fetchTradeSignals();
       // Clear any pending log timers
       timersRef.current.forEach(clearTimeout);
 
       setLogLines(prev => [
         ...prev,
-        { text: `> ✓ ${calls.length} trade signals generated.`, color: 'var(--buy)' },
+        { text: `> ✓ ${headlineCount} headlines · prices ${pricesFetched}/${pricesTotal} · ${calls.length} calls`, color: 'var(--buy)' },
         { text: '> Analysis complete. Opening signals...', color: 'var(--buy)' },
       ]);
       scanSuccess(calls);
@@ -86,17 +82,7 @@ export default function ScanScreen() {
     } catch (err) {
       timersRef.current.forEach(clearTimeout);
 
-      if (err.isAuthError) {
-        // Bad / expired API key — clear it and redirect to setup
-        setLogLines(prev => [
-          ...prev,
-          { text: `> ✗ AUTH ERROR: ${err.message}`, color: 'var(--sell)' },
-          { text: '> Invalid or expired API key. Redirecting to setup...', color: 'var(--warn)' },
-        ]);
-        setTimeout(() => {
-          clearApiKey('Invalid API key. Please enter a new one.');
-        }, 1800);
-      } else if (err.isQuotaError) {
+      if (err.isQuotaError) {
         let waitTime = 25; // default 25s
         const match = err.message.match(/retry in ([\d.]+)s/i);
         if (match) waitTime = Math.ceil(parseFloat(match[1]));
@@ -120,7 +106,7 @@ export default function ScanScreen() {
         setLogLines(prev => [
           ...prev,
           { text: `> ✗ Error: ${err.message}`, color: 'var(--sell)' },
-          { text: '> Check your connection and try again.', color: 'var(--text-muted)' },
+          ...(err.isAuthError ? [] : [{ text: '> Check your connection and try again.', color: 'var(--text-muted)' }]),
         ]);
         dispatchError(err.message);
       }
@@ -228,7 +214,7 @@ export default function ScanScreen() {
       <div style={{ padding: '0 16px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 16 }}>
         {[
           { label: 'MODEL', value: MODEL },
-          { label: 'WATCHLIST', value: '14 stocks' },
+          { label: 'WATCHLIST', value: `${WATCHLIST.length} stocks` },
           { label: 'SCAN TYPE', value: 'Geopolitical' },
           { label: 'CACHE', value: '1 per day' },
         ].map(({ label, value }) => (
@@ -283,18 +269,6 @@ export default function ScanScreen() {
             }}
           >
             ■ STOP
-          </button>
-        )}
-        {scanError && countdown === null && (
-          <button
-            id="change-key-btn"
-            className="btn btn-full"
-            onClick={() => {
-              dispatchError(null); // else Setup shows its "key rejected" banner
-              setScreen('setup');
-            }}
-          >
-            ⚿ CHANGE API KEY
           </button>
         )}
         {!isScanning && !scanError && todayCards.length === 0 && !hasStarted && (

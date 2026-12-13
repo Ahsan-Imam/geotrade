@@ -11,9 +11,6 @@ const NAV_ITEMS = [
 export default function NavBar() {
   const { screen, setScreen, todayCards } = useApp();
 
-  // Only show nav after setup
-  if (screen === 'setup') return null;
-
   const pendingCount = todayCards.filter(c => c.status === 'pending').length;
 
   return (

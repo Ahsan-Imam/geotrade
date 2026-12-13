@@ -5,7 +5,6 @@ import { getTodayKey } from '../services/geminiService';
 // Storage keys
 // ============================================================
 const KEYS = {
-  API_KEY: 'geotrade_api_key',
   SCAN: (date) => `geotrade_scan_${date}`,
   CONFIRMED: 'geotrade_confirmed_trades',
   HISTORY: 'geotrade_history',
@@ -16,7 +15,7 @@ const KEYS = {
 // ============================================================
 function loadInitialState() {
   const today = getTodayKey();
-  const apiKey = localStorage.getItem(KEYS.API_KEY) || '';
+  localStorage.removeItem('geotrade_api_key'); // key now lives on the server; drop any old browser copy
   const scanRaw = localStorage.getItem(KEYS.SCAN(today));
   const confirmedRaw = localStorage.getItem(KEYS.CONFIRMED);
   const historyRaw = localStorage.getItem(KEYS.HISTORY);
@@ -40,16 +39,14 @@ function loadInitialState() {
 
   // Determine which screen to start on
   let screen = 'scan';
-  if (!apiKey) screen = 'setup';
-  else if (todayScan && todayScan.length > 0) {
+  if (todayScan && todayScan.length > 0) {
     // Check if all today's cards are processed
     const pending = todayScan.filter(c => c.status === 'pending');
     screen = pending.length > 0 ? 'cards' : 'log';
   }
 
   return {
-    screen,              // setup | scan | cards | log | history
-    apiKey,
+    screen,              // scan | cards | log | history
     today,
     todayCards,          // all trade calls for today
     confirmedTrades,     // trades marked confirmed today
@@ -66,14 +63,6 @@ function reducer(state, action) {
   switch (action.type) {
     case 'SET_SCREEN':
       return { ...state, screen: action.screen };
-
-    case 'SAVE_API_KEY':
-      localStorage.setItem(KEYS.API_KEY, action.key);
-      return { ...state, apiKey: action.key, screen: 'scan' };
-
-    case 'CLEAR_API_KEY':
-      localStorage.removeItem(KEYS.API_KEY);
-      return { ...state, apiKey: '', screen: 'setup', scanError: action.reason || null, isScanning: false };
 
     case 'SCAN_START':
       return { ...state, isScanning: true, scanError: null };
@@ -159,10 +148,6 @@ const AppContext = createContext(null);
 export function AppProvider({ children }) {
   const [state, dispatch] = useReducer(reducer, null, loadInitialState);
 
-  const saveApiKey = useCallback((key) => {
-    dispatch({ type: 'SAVE_API_KEY', key });
-  }, []);
-
   const startScan = useCallback(() => {
     dispatch({ type: 'SCAN_START' });
   }, []);
@@ -173,10 +158,6 @@ export function AppProvider({ children }) {
 
   const setScanError = useCallback((error) => {
     dispatch({ type: 'SCAN_ERROR', error });
-  }, []);
-
-  const clearApiKey = useCallback((reason) => {
-    dispatch({ type: 'CLEAR_API_KEY', reason });
   }, []);
 
   const rescan = useCallback(() => {
@@ -202,11 +183,9 @@ export function AppProvider({ children }) {
   return (
     <AppContext.Provider value={{
       ...state,
-      saveApiKey,
       startScan,
       scanSuccess,
       setScanError, // not `scanError`: that name would overwrite state.scanError spread above
-      clearApiKey,
       rescan,
       confirmTrade,
       skipTrade,

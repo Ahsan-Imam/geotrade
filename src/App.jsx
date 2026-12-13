@@ -1,7 +1,6 @@
 import React from 'react';
 import { AppProvider, useApp } from './context/AppContext';
 import NavBar from './components/NavBar';
-import SetupScreen from './screens/SetupScreen';
 import ScanScreen from './screens/ScanScreen';
 import TradeCardsScreen from './screens/TradeCardsScreen';
 import TodayLogScreen from './screens/TodayLogScreen';
@@ -12,7 +11,6 @@ function AppContent() {
 
   const renderScreen = () => {
     switch (screen) {
-      case 'setup':   return <SetupScreen />;
       case 'scan':    return <ScanScreen />;
       case 'cards':   return <TradeCardsScreen />;
       case 'log':     return <TodayLogScreen />;
