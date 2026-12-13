@@ -85,3 +85,12 @@ export async function runJudge({ store, fetchImpl = fetch, now = new Date(), tim
   }
   return { status: 200, body: { judged } };
 }
+
+const RESULT_DAYS = 56; // 8 weeks on the Weekly page
+
+export async function getResults({ store, now = new Date() }) {
+  if (!store) return { status: 503, body: { error: NO_STORE } };
+  const dates = Array.from({ length: RESULT_DAYS }, (_, i) => istDateKey(new Date(now.getTime() - i * DAY_MS)));
+  const results = (await store.mget(dates.map(d => `result:${d}`))).filter(Boolean);
+  return { status: 200, body: { results } };
+}

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { judgeCall, dailyBars, istDateKey, runJudge } from '../api/_lib/judge.js';
+import { judgeCall, dailyBars, istDateKey, runJudge, getResults } from '../api/_lib/judge.js';
 import { GET as judgeRoute } from '../api/judge.js';
 import { entryBounds } from '../api/_lib/analyze.js';
 
@@ -151,4 +151,21 @@ test('GET /api/judge refuses when CRON_SECRET is unset', async () => {
   } finally {
     if (prev !== undefined) process.env.CRON_SECRET = prev;
   }
+});
+
+test('getResults returns saved results newest first', async () => {
+  const store = memStore({
+    'result:2026-12-11': { date: '2026-12-11', items: [] },
+    'result:2026-12-14': { date: '2026-12-14', items: [] },
+    'result:2026-10-01': { date: '2026-10-01', items: [] }, // older than 56 days
+  });
+  const { status, body } = await getResults({ store, now: afterClose });
+  assert.equal(status, 200);
+  assert.deepEqual(body.results.map(r => r.date), ['2026-12-14', '2026-12-11']);
+});
+
+test('getResults without a store is 503 with setup copy', async () => {
+  const { status, body } = await getResults({ store: null, now: afterClose });
+  assert.equal(status, 503);
+  assert.equal(body.error, 'Storage is not set up. Add Upstash Redis to the Vercel project.');
 });

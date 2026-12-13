@@ -77,6 +77,18 @@ npx vercel --prod
 
 > **Single-user app:** `/api/scan` is unlisted but not password-protected. Anyone who finds the URL could run scans on your Gemini quota. Don't share the deployment link.
 
+### 4. Weekly accuracy (WEEKLY tab)
+
+Every weekday between 4:30 and 5:30 PM IST a Vercel cron (`vercel.json`) calls `/api/judge`. For each saved suggestion it takes the day's real high (BUY) or low (SELL) from Yahoo and marks it **right** when that lands within 10% of the move Gemini predicted (`|real − target| ≤ 10% × |target − entry|`, entry = middle of the entry zone). No Gemini call; free.
+
+One-time setup:
+
+1. In the Vercel project, **Storage → Upstash Redis → free plan** (no card needed; adding a card moves it to pay-as-you-go).
+2. `npx vercel env add CRON_SECRET` with any long random string. Vercel sends it to `/api/judge`; other callers get 401.
+3. `npx vercel --prod` to redeploy so both take effect.
+
+Locally: `npx vercel env pull .env.local` (git-ignored) brings the Redis settings down; scans then save to Redis, and `curl localhost:5173/api/judge` judges by hand (no secret in dev). Only scans made after setup get judged.
+
 ---
 
 ## Rules
