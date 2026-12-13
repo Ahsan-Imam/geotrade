@@ -6,13 +6,11 @@ const NAV_ITEMS = [
   { key: 'cards',   label: 'SIGNALS', icon: '◈' },
   { key: 'log',     label: 'TODAY',   icon: '◉' },
   { key: 'history', label: 'HISTORY', icon: '▦' },
+  { key: 'weekly',  label: 'WEEKLY',  icon: '▤' },
 ];
 
 export default function NavBar() {
   const { screen, setScreen, todayCards } = useApp();
-
-  // Only show nav after setup
-  if (screen === 'setup') return null;
 
   const pendingCount = todayCards.filter(c => c.status === 'pending').length;
 

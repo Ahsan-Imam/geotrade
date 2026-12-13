@@ -1,22 +1,20 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { useApp } from '../context/AppContext';
 import { fetchTradeSignals } from '../services/geminiService';
+import { MODEL, WATCHLIST } from '../../api/_lib/config.js';
 
 const SCAN_STEPS = [
-  { delay: 0,    text: '> Initializing Gemini 2.0 Flash...', color: 'var(--text-dim)' },
-  { delay: 800,  text: '> Connecting to Google Search grounding...', color: 'var(--text-dim)' },
-  { delay: 1800, text: '> Fetching Brent/WTI crude prices...', color: 'var(--accent)' },
-  { delay: 3000, text: '> Scanning Iran / Hormuz Strait news...', color: 'var(--accent)' },
-  { delay: 4200, text: '> Checking OPEC supply signals...', color: 'var(--accent)' },
-  { delay: 5400, text: '> Analyzing India fuel & commodity impact...', color: 'var(--accent)' },
-  { delay: 6600, text: '> Running geopolitical trade model...', color: 'var(--warn)' },
-  { delay: 7800, text: '> Generating trade calls for watchlist...', color: 'var(--warn)' },
+  { delay: 0,    text: "> Fetching today's news (Google News, India)...", color: 'var(--accent)' },
+  { delay: 600,  text: '> Fetching live NSE prices...', color: 'var(--accent)' },
+  { delay: 1500, text: '> Analyzing with Gemini Flash (latest)...', color: 'var(--warn)' },
 ];
 
 export default function ScanScreen() {
-  const { apiKey, todayCards, isScanning, scanError, startScan, scanSuccess, scanError: dispatchError, clearApiKey, rescan, setScreen } = useApp();
+  const { todayCards, scannedToday, isScanning, scanError, startScan, scanSuccess, setScanError: dispatchError, rescan, setScreen } = useApp();
   const [logLines, setLogLines] = useState([]);
   const [hasStarted, setHasStarted] = useState(false);
+  // Guard lives in a ref: state is stale inside the retry timer and StrictMode's double effect run
+  const startedRef = useRef(false);
   const [countdown, setCountdown] = useState(null);
   const logRef = useRef(null);
   const timersRef = useRef([]);
@@ -28,10 +26,15 @@ export default function ScanScreen() {
     }
   }, [logLines]);
 
-  // Auto-start scan on mount if no cached scan
+  // Auto-start scan on mount only if today hasn't been scanned yet
   useEffect(() => {
-    if (!hasStarted && todayCards.length === 0) {
+    if (!isScanning && !scannedToday) {
       runScan();
+    } else if (scannedToday && todayCards.length === 0) {
+      setLogLines([
+        { text: "> Today's scan found no trade calls.", color: 'var(--text-dim)' },
+        { text: '> Use FORCE RESCAN to try again.', color: 'var(--text-muted)' },
+      ]);
     } else if (todayCards.length > 0) {
       setLogLines([
         { text: '> Cached scan found for today.', color: 'var(--buy)' },
@@ -55,7 +58,8 @@ export default function ScanScreen() {
   }, [countdown]);
 
   const runScan = async () => {
-    if (hasStarted) return;
+    if (startedRef.current) return;
+    startedRef.current = true;
     setHasStarted(true);
     setLogLines([]);
     startScan();
@@ -69,48 +73,45 @@ export default function ScanScreen() {
     });
 
     try {
-      const calls = await fetchTradeSignals(apiKey);
+      const { calls, headlineCount, pricesFetched, pricesTotal } = await fetchTradeSignals();
       // Clear any pending log timers
       timersRef.current.forEach(clearTimeout);
 
       setLogLines(prev => [
         ...prev,
-        { text: `> ✓ ${calls.length} trade signals generated.`, color: 'var(--buy)' },
+        { text: `> ✓ ${headlineCount} headlines · prices ${pricesFetched}/${pricesTotal} · ${calls.length} calls`, color: 'var(--buy)' },
         { text: '> Analysis complete. Opening signals...', color: 'var(--buy)' },
       ]);
-      scanSuccess(calls);
-      // Screen auto-changes via context
+      // Leave the summary (headlines · prices x/14) readable before the screen switches
+      timersRef.current.push(setTimeout(() => scanSuccess(calls), 1500));
     } catch (err) {
       timersRef.current.forEach(clearTimeout);
 
-      if (err.isAuthError) {
-        // Bad / expired API key — clear it and redirect to setup
-        setLogLines(prev => [
-          ...prev,
-          { text: `> ✗ AUTH ERROR: ${err.message}`, color: 'var(--sell)' },
-          { text: '> Invalid or expired API key. Redirecting to setup...', color: 'var(--warn)' },
-        ]);
-        setTimeout(() => {
-          clearApiKey('Invalid API key. Please enter a new one.');
-        }, 1800);
-      } else if (err.isQuotaError) {
+      if (err.isQuotaError) {
         let waitTime = 25; // default 25s
-        const match = err.message.match(/retry in ([\d\.]+)s/i);
+        const match = err.message.match(/retry in ([\d.]+)s/i);
         if (match) waitTime = Math.ceil(parseFloat(match[1]));
+
+        // Show Google's own text: it names the exact quota (metric, limit, model) that was hit
+        const detail = err.message.match(/Quota exceeded for metric:[^\n]*/gi)?.join(' | ') || err.message;
+        // limit: 0 = this plan has no allowance for the model/feature, so retrying can never succeed
+        const noQuota = /limit: 0\b/.test(err.message);
 
         setLogLines(prev => [
           ...prev,
-          { text: `> ✗ QUOTA EXCEEDED: Free tier rate limit hit.`, color: 'var(--warn)' },
-          { text: `> Will auto-retry in ${waitTime}s...`, color: 'var(--text-dim)' },
+          { text: `> ✗ QUOTA: ${detail}`, color: 'var(--warn)' },
+          noQuota
+            ? { text: '> Your plan has no quota for this (limit: 0). Not retrying.', color: 'var(--sell)' }
+            : { text: `> Will auto-retry in ${waitTime}s...`, color: 'var(--text-dim)' },
         ]);
-        
-        setCountdown(waitTime);
-        dispatchError('Quota exceeded. Waiting to retry...');
+
+        if (!noQuota) setCountdown(waitTime);
+        dispatchError(detail);
       } else {
         setLogLines(prev => [
           ...prev,
           { text: `> ✗ Error: ${err.message}`, color: 'var(--sell)' },
-          { text: '> Check your connection and try again.', color: 'var(--text-muted)' },
+          ...(err.isAuthError ? [] : [{ text: '> Check your connection and try again.', color: 'var(--text-muted)' }]),
         ]);
         dispatchError(err.message);
       }
@@ -120,6 +121,7 @@ export default function ScanScreen() {
   const handleRescan = () => {
     timersRef.current.forEach(clearTimeout);
     setCountdown(null);
+    startedRef.current = false;
     setHasStarted(false);
     setLogLines([]);
     rescan();
@@ -216,8 +218,8 @@ export default function ScanScreen() {
       {/* Info cards */}
       <div style={{ padding: '0 16px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 16 }}>
         {[
-          { label: 'MODEL', value: 'gemini-2.0-flash' },
-          { label: 'WATCHLIST', value: '14 stocks' },
+          { label: 'MODEL', value: MODEL },
+          { label: 'WATCHLIST', value: `${WATCHLIST.length} stocks` },
           { label: 'SCAN TYPE', value: 'Geopolitical' },
           { label: 'CACHE', value: '1 per day' },
         ].map(({ label, value }) => (
@@ -243,6 +245,7 @@ export default function ScanScreen() {
           padding: '12px 16px',
           fontSize: 12,
           color: 'var(--sell)',
+          overflowWrap: 'anywhere',
         }}>
           ⚠ {scanError}
         </div>
@@ -261,7 +264,19 @@ export default function ScanScreen() {
             {countdown !== null ? `↺ RETRYING IN ${countdown}S` : '↺ RETRY SCAN'}
           </button>
         )}
-        {!isScanning && !scanError && todayCards.length === 0 && !hasStarted && (
+        {countdown !== null && (
+          <button
+            id="stop-retry-btn"
+            className="btn btn-full"
+            onClick={() => {
+              setCountdown(null);
+              setLogLines(prev => [...prev, { text: '> Auto-retry stopped.', color: 'var(--text-dim)' }]);
+            }}
+          >
+            ■ STOP
+          </button>
+        )}
+        {!isScanning && !scanError && !scannedToday && todayCards.length === 0 && !hasStarted && (
           <button
             id="start-scan-btn"
             className="btn btn-primary btn-full"
@@ -270,7 +285,7 @@ export default function ScanScreen() {
             ▶ START SCAN
           </button>
         )}
-        {!isScanning && todayCards.length > 0 && (
+        {!isScanning && (todayCards.length > 0 || scannedToday) && (
           <button
             id="rescan-btn"
             className="btn btn-full"

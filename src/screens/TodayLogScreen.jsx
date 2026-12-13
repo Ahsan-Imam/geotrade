@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
-import ConfidenceBar from '../components/ConfidenceBar';
+import HeadlineLink from '../components/HeadlineLink';
+import { formatLevel } from '../services/format';
 
 const RESULTS = ['open', 'won', 'lost'];
 
@@ -196,13 +197,13 @@ export default function TodayLogScreen() {
                     fontFamily: 'var(--font)',
                   }}>
                     <span style={{ color: 'var(--text-dim)' }}>
-                      Entry <span style={{ color: 'var(--text)' }}>₹{trade.entryZone}</span>
+                      Entry <span style={{ color: 'var(--text)' }}>{formatLevel(trade.entryZone)}</span>
                     </span>
                     <span style={{ color: 'var(--text-dim)' }}>
-                      Tgt <span style={{ color: 'var(--buy)' }}>₹{trade.target}</span>
+                      Tgt <span style={{ color: 'var(--buy)' }}>{formatLevel(trade.target)}</span>
                     </span>
                     <span style={{ color: 'var(--text-dim)' }}>
-                      SL <span style={{ color: 'var(--sell)' }}>₹{trade.stopLoss}</span>
+                      SL <span style={{ color: 'var(--sell)' }}>{formatLevel(trade.stopLoss)}</span>
                     </span>
                   </div>
 
@@ -215,7 +216,7 @@ export default function TodayLogScreen() {
                     borderLeft: '2px solid var(--accent)',
                     paddingLeft: 8,
                   }}>
-                    {trade.triggerHeadline}
+                    <HeadlineLink trade={trade} />
                   </div>
 
                   {/* P&L if set */}

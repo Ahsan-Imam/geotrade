@@ -1,11 +1,10 @@
-import React, { createContext, useContext, useReducer, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useReducer, useCallback } from 'react';
 import { getTodayKey } from '../services/geminiService';
 
 // ============================================================
 // Storage keys
 // ============================================================
 const KEYS = {
-  API_KEY: 'geotrade_api_key',
   SCAN: (date) => `geotrade_scan_${date}`,
   CONFIRMED: 'geotrade_confirmed_trades',
   HISTORY: 'geotrade_history',
@@ -16,7 +15,7 @@ const KEYS = {
 // ============================================================
 function loadInitialState() {
   const today = getTodayKey();
-  const apiKey = localStorage.getItem(KEYS.API_KEY) || '';
+  localStorage.removeItem('geotrade_api_key'); // key now lives on the server; drop any old browser copy
   const scanRaw = localStorage.getItem(KEYS.SCAN(today));
   const confirmedRaw = localStorage.getItem(KEYS.CONFIRMED);
   const historyRaw = localStorage.getItem(KEYS.HISTORY);
@@ -29,33 +28,32 @@ function loadInitialState() {
       const parsed = JSON.parse(scanRaw);
       todayScan = parsed;
       todayCards = parsed;
-    } catch (e) {}
+    } catch {}
   }
 
   let confirmedTrades = [];
-  try { confirmedTrades = JSON.parse(confirmedRaw) || []; } catch (e) {}
+  try { confirmedTrades = JSON.parse(confirmedRaw) || []; } catch {}
 
   let history = [];
-  try { history = JSON.parse(historyRaw) || []; } catch (e) {}
+  try { history = JSON.parse(historyRaw) || []; } catch {}
 
   // Determine which screen to start on
   let screen = 'scan';
-  if (!apiKey) screen = 'setup';
-  else if (todayScan && todayScan.length > 0) {
+  if (todayScan && todayScan.length > 0) {
     // Check if all today's cards are processed
     const pending = todayScan.filter(c => c.status === 'pending');
     screen = pending.length > 0 ? 'cards' : 'log';
   }
 
   return {
-    screen,              // setup | scan | cards | log | history
-    apiKey,
+    screen,              // scan | cards | log | history | weekly
     today,
     todayCards,          // all trade calls for today
     confirmedTrades,     // trades marked confirmed today
     history,             // all history
     scanError: null,
     isScanning: false,
+    scannedToday: scanRaw !== null, // a saved scan, even with 0 calls, counts as today's one scan
   };
 }
 
@@ -67,21 +65,13 @@ function reducer(state, action) {
     case 'SET_SCREEN':
       return { ...state, screen: action.screen };
 
-    case 'SAVE_API_KEY':
-      localStorage.setItem(KEYS.API_KEY, action.key);
-      return { ...state, apiKey: action.key, screen: 'scan' };
-
-    case 'CLEAR_API_KEY':
-      localStorage.removeItem(KEYS.API_KEY);
-      return { ...state, apiKey: '', screen: 'setup', scanError: action.reason || null, isScanning: false };
-
     case 'SCAN_START':
       return { ...state, isScanning: true, scanError: null };
 
     case 'SCAN_SUCCESS': {
       const cards = action.calls;
       localStorage.setItem(KEYS.SCAN(state.today), JSON.stringify(cards));
-      return { ...state, isScanning: false, todayCards: cards, screen: 'cards' };
+      return { ...state, isScanning: false, todayCards: cards, scannedToday: true, screen: 'cards' };
     }
 
     case 'SCAN_ERROR':
@@ -89,7 +79,7 @@ function reducer(state, action) {
 
     case 'RESCAN':
       localStorage.removeItem(KEYS.SCAN(state.today));
-      return { ...state, todayCards: [], screen: 'scan', scanError: null };
+      return { ...state, todayCards: [], scannedToday: false, screen: 'scan', scanError: null };
 
     case 'CONFIRM_TRADE': {
       const updatedCards = state.todayCards.map(c =>
@@ -129,7 +119,9 @@ function reducer(state, action) {
       // Merge closed into history (avoid duplicates)
       const existingHistoryIds = new Set(state.history.map(h => h.id));
       const newHistoryItems = closedTrades.filter(t => !existingHistoryIds.has(t.id));
-      const updatedHistory = [...state.history, ...newHistoryItems].map(h => {
+      // A trade set back to open leaves history
+      const reopenedIds = new Set(openTrades.map(t => t.id));
+      const updatedHistory = [...state.history, ...newHistoryItems].filter(h => !reopenedIds.has(h.id)).map(h => {
         const updated = closedTrades.find(t => t.id === h.id);
         return updated || h;
       });
@@ -157,10 +149,6 @@ const AppContext = createContext(null);
 export function AppProvider({ children }) {
   const [state, dispatch] = useReducer(reducer, null, loadInitialState);
 
-  const saveApiKey = useCallback((key) => {
-    dispatch({ type: 'SAVE_API_KEY', key });
-  }, []);
-
   const startScan = useCallback(() => {
     dispatch({ type: 'SCAN_START' });
   }, []);
@@ -169,12 +157,8 @@ export function AppProvider({ children }) {
     dispatch({ type: 'SCAN_SUCCESS', calls });
   }, []);
 
-  const scanError = useCallback((error) => {
+  const setScanError = useCallback((error) => {
     dispatch({ type: 'SCAN_ERROR', error });
-  }, []);
-
-  const clearApiKey = useCallback((reason) => {
-    dispatch({ type: 'CLEAR_API_KEY', reason });
   }, []);
 
   const rescan = useCallback(() => {
@@ -200,11 +184,9 @@ export function AppProvider({ children }) {
   return (
     <AppContext.Provider value={{
       ...state,
-      saveApiKey,
       startScan,
       scanSuccess,
-      scanError,
-      clearApiKey,
+      setScanError, // not `scanError`: that name would overwrite state.scanError spread above
       rescan,
       confirmTrade,
       skipTrade,

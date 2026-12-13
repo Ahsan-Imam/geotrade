@@ -1,7 +1,7 @@
 import React, { useState, useRef } from 'react';
-import { useApp } from '../context/AppContext';
-import { useSwipe } from '../hooks/useSwipe';
 import ConfidenceBar from './ConfidenceBar';
+import HeadlineLink from './HeadlineLink';
+import { formatLevel, formatChange } from '../services/format';
 
 /**
  * Single swipeable trade call card.
@@ -112,6 +112,9 @@ export default function TradeCard({ trade, onConfirm, onSkip }) {
             </div>
             <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 2, letterSpacing: '0.08em' }}>
               NSE · INTRADAY
+              {trade.price != null && (
+                <span style={{ color: 'var(--text-dim)' }}> · ₹{trade.price} {formatChange(trade.price, trade.prevClose)}</span>
+              )}
             </div>
           </div>
           <span className={`badge badge-${isBuy ? 'buy' : 'sell'}`} style={{ fontSize: 13, padding: '4px 12px' }}>
@@ -131,9 +134,9 @@ export default function TradeCard({ trade, onConfirm, onSkip }) {
           marginBottom: 14,
         }}>
           {[
-            { label: 'ENTRY', value: `₹${trade.entryZone}`, color: 'var(--text)' },
-            { label: 'TARGET', value: `₹${trade.target}`, color: 'var(--buy)' },
-            { label: 'STOP', value: `₹${trade.stopLoss}`, color: 'var(--sell)' },
+            { label: 'ENTRY', value: formatLevel(trade.entryZone), color: 'var(--text)' },
+            { label: 'TARGET', value: formatLevel(trade.target), color: 'var(--buy)' },
+            { label: 'STOP', value: formatLevel(trade.stopLoss), color: 'var(--sell)' },
           ].map(({ label, value, color }) => (
             <div key={label} style={{ background: 'var(--surface-2)', padding: '10px 12px', textAlign: 'center' }}>
               <div style={{ fontSize: 9, color: 'var(--text-muted)', letterSpacing: '0.12em', marginBottom: 4 }}>{label}</div>
@@ -141,6 +144,11 @@ export default function TradeCard({ trade, onConfirm, onSkip }) {
             </div>
           ))}
         </div>
+        {trade.entryZone == null && (
+          <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: -8, marginBottom: 14, textAlign: 'center' }}>
+            {trade.price != null ? 'levels failed check — set your own' : 'no live price — set your own levels'}
+          </div>
+        )}
 
         {/* Confidence */}
         <div style={{ marginBottom: 14 }}>
@@ -163,7 +171,7 @@ export default function TradeCard({ trade, onConfirm, onSkip }) {
             Trigger
           </div>
           <div style={{ fontSize: 11, color: 'var(--text-dim)', lineHeight: 1.5 }}>
-            {trade.triggerHeadline}
+            <HeadlineLink trade={trade} />
           </div>
         </div>
 
