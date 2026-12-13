@@ -1,6 +1,4 @@
 import React, { useState, useRef } from 'react';
-import { useApp } from '../context/AppContext';
-import { useSwipe } from '../hooks/useSwipe';
 import ConfidenceBar from './ConfidenceBar';
 
 /**

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 
 export default function SetupScreen() {
-  const { saveApiKey, scanError } = useApp();
+  const { saveApiKey, scanError, apiKey, setScreen } = useApp();
   const [key, setKey] = useState('');
   const [error, setError] = useState('');
   // Show redirect reason if bounced from failed auth
@@ -138,7 +138,7 @@ export default function SetupScreen() {
           lineHeight: 1.6,
         }}>
           Key is stored only in your browser's localStorage.
-          Requires Gemini 2.0 Flash with Google Search grounding.
+          Requires Gemini Flash (latest) with Google Search grounding.
           Get your key at{' '}
           <a
             href="https://aistudio.google.com/apikey"
@@ -158,6 +158,16 @@ export default function SetupScreen() {
         >
           INITIALIZE SYSTEM →
         </button>
+        {apiKey && (
+          <button
+            id="cancel-key-change-btn"
+            className="btn btn-full"
+            onClick={() => setScreen('log')} // not 'scan': opening Scan auto-fires a request
+            style={{ marginTop: 10 }}
+          >
+            ← BACK (keep current key)
+          </button>
+        )}
       </div>
 
       {/* Feature list */}

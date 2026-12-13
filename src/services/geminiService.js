@@ -3,7 +3,8 @@
 // ============================================================
 
 const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta';
-const MODEL = 'gemini-2.0-flash';
+// Alias Google repoints to the newest Flash release (2-week email notice before each swap)
+export const MODEL = 'gemini-flash-latest';
 
 const WATCHLIST = [
   'BPCL', 'HPCL', 'IOC', 'INDIGO', 'ASIAN PAINTS', 'BERGER PAINTS',
@@ -68,9 +69,7 @@ export async function fetchTradeSignals(apiKey) {
     ],
     tools: [{ google_search: {} }],
     generationConfig: {
-      temperature: 0.4,
-      topP: 0.9,
-      maxOutputTokens: 2048,
+      maxOutputTokens: 8192, // counts the model's thinking tokens too; 2048 risked truncating the JSON
     }
   };
 

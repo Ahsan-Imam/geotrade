@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useReducer, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useReducer, useCallback } from 'react';
 import { getTodayKey } from '../services/geminiService';
 
 // ============================================================
@@ -29,14 +29,14 @@ function loadInitialState() {
       const parsed = JSON.parse(scanRaw);
       todayScan = parsed;
       todayCards = parsed;
-    } catch (e) {}
+    } catch {}
   }
 
   let confirmedTrades = [];
-  try { confirmedTrades = JSON.parse(confirmedRaw) || []; } catch (e) {}
+  try { confirmedTrades = JSON.parse(confirmedRaw) || []; } catch {}
 
   let history = [];
-  try { history = JSON.parse(historyRaw) || []; } catch (e) {}
+  try { history = JSON.parse(historyRaw) || []; } catch {}
 
   // Determine which screen to start on
   let screen = 'scan';
@@ -129,7 +129,9 @@ function reducer(state, action) {
       // Merge closed into history (avoid duplicates)
       const existingHistoryIds = new Set(state.history.map(h => h.id));
       const newHistoryItems = closedTrades.filter(t => !existingHistoryIds.has(t.id));
-      const updatedHistory = [...state.history, ...newHistoryItems].map(h => {
+      // A trade set back to open leaves history
+      const reopenedIds = new Set(openTrades.map(t => t.id));
+      const updatedHistory = [...state.history, ...newHistoryItems].filter(h => !reopenedIds.has(h.id)).map(h => {
         const updated = closedTrades.find(t => t.id === h.id);
         return updated || h;
       });
@@ -169,7 +171,7 @@ export function AppProvider({ children }) {
     dispatch({ type: 'SCAN_SUCCESS', calls });
   }, []);
 
-  const scanError = useCallback((error) => {
+  const setScanError = useCallback((error) => {
     dispatch({ type: 'SCAN_ERROR', error });
   }, []);
 
@@ -203,7 +205,7 @@ export function AppProvider({ children }) {
       saveApiKey,
       startScan,
       scanSuccess,
-      scanError,
+      setScanError, // not `scanError`: that name would overwrite state.scanError spread above
       clearApiKey,
       rescan,
       confirmTrade,

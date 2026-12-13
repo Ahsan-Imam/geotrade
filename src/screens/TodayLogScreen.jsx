@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
-import ConfidenceBar from '../components/ConfidenceBar';
 
 const RESULTS = ['open', 'won', 'lost'];
 

@@ -1,10 +1,9 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { useApp } from '../context/AppContext';
 import TradeCard from '../components/TradeCard';
 
 export default function TradeCardsScreen() {
   const { todayCards, confirmTrade, skipTrade, setScreen } = useApp();
-  const [currentIndex, setCurrentIndex] = useState(0);
 
   const pendingCards = todayCards.filter(c => c.status === 'pending');
   const totalCards = todayCards.length;

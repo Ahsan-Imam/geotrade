@@ -6,7 +6,7 @@
 
 ## What it does
 
-Every morning, GeoTrade auto-scans live geopolitical news using the **Gemini 2.0 Flash** API with Google Search grounding — crude oil prices, Iran/Hormuz tensions, OPEC decisions — and generates **3–5 high-conviction intraday trade calls** for Indian NSE stocks.
+Every morning, GeoTrade auto-scans live geopolitical news using the **latest Gemini Flash** API (`gemini-flash-latest` alias) with Google Search grounding — crude oil prices, Iran/Hormuz tensions, OPEC decisions — and generates **3–5 high-conviction intraday trade calls** for Indian NSE stocks.
 
 Trade calls are presented as swipeable cards. You tap **CONFIRM** or **SKIP**. That's it.
 
@@ -37,7 +37,7 @@ ONGC · OIL INDIA · ULTRATECH CEMENT · LT
 ## Tech Stack
 
 - **React** (Vite) — SPA, no backend
-- **Gemini 2.0 Flash** — with `google_search` grounding tool
+- **Gemini Flash (`gemini-flash-latest`)** — always the newest Flash release, with `google_search` grounding tool
 - **localStorage** — all data stored in browser, zero database
 - **JetBrains Mono** — dense terminal aesthetic
 
@@ -56,7 +56,7 @@ ONGC · OIL INDIA · ULTRATECH CEMENT · LT
 
 ### 1. Get a Gemini API Key
 Visit [aistudio.google.com](https://aistudio.google.com/apikey) and create a key.  
-Ensure your project has access to **Gemini 2.0 Flash** with Google Search grounding enabled.
+Ensure your project has access to **Gemini Flash** with Google Search grounding enabled.
 
 ### 2. Run locally
 
