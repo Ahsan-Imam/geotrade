@@ -77,8 +77,8 @@ export default function ScanScreen() {
         { text: `> ✓ ${headlineCount} headlines · prices ${pricesFetched}/${pricesTotal} · ${calls.length} calls`, color: 'var(--buy)' },
         { text: '> Analysis complete. Opening signals...', color: 'var(--buy)' },
       ]);
-      scanSuccess(calls);
-      // Screen auto-changes via context
+      // Leave the summary (headlines · prices x/14) readable before the screen switches
+      timersRef.current.push(setTimeout(() => scanSuccess(calls), 1500));
     } catch (err) {
       timersRef.current.forEach(clearTimeout);
 

@@ -1,6 +1,8 @@
 import React, { useMemo } from 'react';
 import { useApp } from '../context/AppContext';
 import ConfidenceBar from '../components/ConfidenceBar';
+import HeadlineLink from '../components/HeadlineLink';
+import { formatLevel } from '../services/format';
 
 export default function HistoryScreen() {
   const { history, confirmedTrades } = useApp();
@@ -194,9 +196,9 @@ export default function HistoryScreen() {
 
                       {/* Price row */}
                       <div style={{ fontSize: 11, color: 'var(--text-dim)', marginBottom: 4 }}>
-                        Entry ₹{trade.entryZone} · Tgt{' '}
-                        <span style={{ color: 'var(--buy)' }}>₹{trade.target}</span> · SL{' '}
-                        <span style={{ color: 'var(--sell)' }}>₹{trade.stopLoss}</span>
+                        Entry {formatLevel(trade.entryZone)} · Tgt{' '}
+                        <span style={{ color: 'var(--buy)' }}>{formatLevel(trade.target)}</span> · SL{' '}
+                        <span style={{ color: 'var(--sell)' }}>{formatLevel(trade.stopLoss)}</span>
                       </div>
 
                       {/* Confidence */}
@@ -209,7 +211,7 @@ export default function HistoryScreen() {
                         marginTop: 6,
                         lineHeight: 1.4,
                       }}>
-                        {trade.triggerHeadline}
+                        <HeadlineLink trade={trade} />
                       </div>
                     </div>
                   </div>
